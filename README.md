@@ -83,12 +83,23 @@ portfolio      ->  POST /api/event  -> trackEvent("project_opened" | "contact_cl
 - `src/app/api/start/route.ts` assigns the design, records the exposure, stores the traits.
 - `src/app/api/event/route.ts` records conversions under the same visitor id.
 - `src/components/StoryPortfolio.tsx` and `src/components/WallPortfolio.tsx` are the two designs.
+- `src/lib/tally.ts` and `src/app/results` are the live tally.
 - `src/lib/projects.ts` is the shared demo content. `src/lib/quiz.ts` is the hiring task.
 - All app screens and cover art are generated SVG, so there are no image files or licences to worry about.
 
+## The live tally (`/results`)
+
+A small public page shows how visitors reacted to each design, and the shortlist rate by employer type. It is for curiosity and for the demo: **Flagsmith is the source of truth for the experiment**, and this tally can differ slightly from its numbers.
+
+- Counts live in Redis (Upstash) as HyperLogLog sets, which store only a count, never the ids that were added.
+- Any group smaller than 5 people is hidden.
+- It only counts visitors the experiment counts, and a preview of the other design is never counted.
+- If Redis is not connected, the site works exactly the same and the page says the tally is not connected.
+- Optional setup: add the Upstash Redis integration in Vercel (it sets `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`, or the `KV_REST_API_*` equivalents).
+
 ## Privacy
 
-One cookie holds a random visitor id. Your employer type and hiring answer are stored as anonymous Flagsmith traits. No name, no email, no account. The page says so before the test starts.
+Two cookies: a random visitor id, and which design and type you were given (so the tally cannot be pushed around by the browser). Your employer type and hiring answer are stored as anonymous Flagsmith traits. No name, no email, no account. The page says so before the test starts.
 
 ## Accessibility and motion
 

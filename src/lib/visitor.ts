@@ -1,4 +1,5 @@
 import type { NextRequest, NextResponse } from "next/server";
+import { isType, type EmployerType } from "./quiz.ts";
 
 /**
  * Flagsmith decides which version a visitor sees from their identifier.
@@ -30,3 +31,18 @@ export function persistVisitorId(res: NextResponse, id: string) {
   res.cookies.set(VISITOR_COOKIE, id, base());
 }
 
+
+/**
+ * Which design and employer type this visitor was given, set by the server when the design is chosen.
+ * Events read it, so the public tally can never be pushed around by what a browser claims.
+ */
+export const CONTEXT_COOKIE = "wm_ctx";
+
+export function persistContext(res: NextResponse, design: string, type: string) {
+  res.cookies.set(CONTEXT_COOKIE, `${design}.${type}`, base());
+}
+
+export function readContext(req: NextRequest): { design: "story" | "wall"; type: EmployerType } | undefined {
+  const [design, type] = (req.cookies.get(CONTEXT_COOKIE)?.value ?? "").split(".");
+  return (design === "story" || design === "wall") && isType(type) ? { design, type } : undefined;
+}

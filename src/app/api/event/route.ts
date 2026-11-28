@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getFlagsmith } from "@/lib/flagsmith";
 import { allow } from "@/lib/ratelimit";
 import { EVENTS, type EventName } from "@/lib/types";
-import { readVisitorId } from "@/lib/visitor";
+import { recordTally } from "@/lib/tally";
+import { readContext, readVisitorId } from "@/lib/visitor";
 
 /**
  * Tells Flagsmith what the visitor did on the portfolio (the "conversion"). It uses the SAME visitor id as
@@ -23,5 +24,7 @@ export async function POST(req: NextRequest) {
   const flagsmith = getFlagsmith();
   flagsmith.trackEvent(event, { identifier: visitorId });
   await flagsmith.flushEvents();
+  const ctx = readContext(req);
+  if (ctx) await recordTally(ctx.design, ctx.type, event, visitorId);
   return NextResponse.json({ ok: true });
 }

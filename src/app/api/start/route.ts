@@ -3,7 +3,8 @@ import { DefaultFlag } from "@flagsmith/nodejs";
 import { DESIGN_FLAG, getFlagsmith, toDesign } from "@/lib/flagsmith";
 import { isIntent, isType } from "@/lib/quiz";
 import { allow } from "@/lib/ratelimit";
-import { newVisitorId, persistVisitorId, readVisitorId } from "@/lib/visitor";
+import { recordTally } from "@/lib/tally";
+import { newVisitorId, persistContext, persistVisitorId, readVisitorId } from "@/lib/visitor";
 
 /**
  * Called when the quiz is finished. It asks Flagsmith which portfolio design this visitor gets and records the
@@ -37,5 +38,10 @@ export async function POST(req: NextRequest) {
   }
   const res = NextResponse.json({ design, counted }, { headers });
   persistVisitorId(res, visitorId);
+  if (counted) {
+    // The public tally only counts visitors the experiment counts.
+    persistContext(res, design, body.type);
+    await recordTally(design, body.type, "seen", visitorId);
+  }
   return res;
 }

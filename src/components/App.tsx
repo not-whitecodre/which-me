@@ -166,6 +166,9 @@ export default function App() {
                     Back to the design I saw
                   </button>
                 )}
+                <a href="/results" target="_blank" rel="noopener" className={`${btn} bg-card`}>
+                  See how others chose
+                </a>
                 <button type="button" className={`${btn} bg-card`} onClick={restart}>
                   Take the test again
                 </button>

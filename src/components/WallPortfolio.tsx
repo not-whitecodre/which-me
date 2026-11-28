@@ -1,25 +1,102 @@
 "use client";
 
+import { AnimatePresence, m, useMotionValue, useSpring } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { NOTES, PERSON, PROJECTS, TESTIMONIALS, TIMELINE, type Project } from "@/lib/projects";
 import Cover from "./Cover";
+import { CountUp } from "./MotionBits";
 import Screens from "./Screens";
 
-const tile = "rounded-2xl border border-white/10 bg-[#14141a]";
-const cap = "font-mono text-xs uppercase tracking-wider text-white/60";
+type Theme = "dark" | "light";
+const THEME_KEY = "wm_theme";
+
+/** Sets the pointer position on a tile, so its spotlight follows the cursor (desktop only). */
+const spot = (e: React.PointerEvent<HTMLElement>) => {
+  const r = e.currentTarget.getBoundingClientRect();
+  e.currentTarget.style.setProperty("--mx", `${e.clientX - r.left}px`);
+  e.currentTarget.style.setProperty("--my", `${e.clientY - r.top}px`);
+};
+
+/** A tile that pops in, one after another, as it scrolls into view. */
+function Tile({ children, className = "", i = 0, label }: { children: React.ReactNode; className?: string; i?: number; label?: string }) {
+  return (
+    <m.section
+      aria-label={label}
+      className={`w-tile w-spot ${className}`}
+      onPointerMove={spot}
+      initial={{ opacity: 0, y: 28, scale: 0.97 }}
+      whileInView={{ opacity: 1, y: 0, scale: 1 }}
+      viewport={{ once: true, margin: "0px 0px -6% 0px" }}
+      transition={{ type: "spring", stiffness: 140, damping: 18, delay: (i % 4) * 0.06 }}
+    >
+      {children}
+    </m.section>
+  );
+}
+
+/** A button that leans slightly toward the pointer. */
+function Magnetic({ href, onClick, children, className }: { href: string; onClick: () => void; children: React.ReactNode; className: string }) {
+  const x = useMotionValue(0);
+  const y = useMotionValue(0);
+  const sx = useSpring(x, { stiffness: 220, damping: 16 });
+  const sy = useSpring(y, { stiffness: 220, damping: 16 });
+  return (
+    <m.a
+      href={href}
+      onClick={onClick}
+      style={{ x: sx, y: sy }}
+      whileTap={{ scale: 0.96 }}
+      onPointerMove={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        x.set((e.clientX - (r.left + r.width / 2)) * 0.22);
+        y.set((e.clientY - (r.top + r.height / 2)) * 0.3);
+      }}
+      onPointerLeave={() => {
+        x.set(0);
+        y.set(0);
+      }}
+      className={className}
+    >
+      {children}
+    </m.a>
+  );
+}
 
 /**
  * Design B, "proof-first": a bento grid. Everything is visible at once: the numbers, the skills with their proof,
  * the people who vouch, and every project at a glance. Scanning is the point. A project opens in a sheet.
+ * Dark by default, with a light option.
  */
 export default function WallPortfolio({ onOpen, onContact }: { onOpen: (id: string) => void; onContact: () => void }) {
   const [sheet, setSheet] = useState<Project | null>(null);
+  const [theme, setTheme] = useState<Theme>("dark");
   const closeRef = useRef<HTMLButtonElement>(null);
+  const tone = theme === "dark" ? "neon" : "light";
+
+  // Remember the theme in this browser only. It can be blocked, so it is wrapped and optional.
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(THEME_KEY);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reading browser storage can only happen after mount
+      if (saved === "light" || saved === "dark") setTheme(saved);
+    } catch {
+      /* storage blocked: stay on dark */
+    }
+  }, []);
+  const flip = () => {
+    const next: Theme = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    try {
+      localStorage.setItem(THEME_KEY, next);
+    } catch {
+      /* ignore */
+    }
+  };
+
   const openSheet = (p: Project) => {
     onOpen(p.id);
     setSheet(p);
   };
-
   useEffect(() => {
     if (!sheet) return;
     closeRef.current?.focus();
@@ -29,220 +106,257 @@ export default function WallPortfolio({ onOpen, onContact }: { onOpen: (id: stri
   }, [sheet]);
 
   return (
-    <div className="wall min-h-dvh">
-      <div className="mx-auto w-full max-w-5xl px-4 pb-32 pt-5">
+    <div className="wall min-h-dvh" data-theme={theme}>
+      <div className="mx-auto w-full max-w-7xl px-4 pb-32 pt-5 sm:px-6">
         <header className="flex items-center justify-between gap-3">
-          <p className="font-mono text-xs uppercase tracking-[0.2em] text-white/60">ife.balogun / 2026</p>
-          <p className="inline-flex items-center gap-2 rounded-full border border-white/15 px-3 py-1.5 text-xs">
-            <span className="h-2 w-2 rounded-full bg-[#c8ff3d]" aria-hidden="true" />
-            {PERSON.status}
-          </p>
+          <p className="w-cap">ife.balogun / 2026</p>
+          <div className="flex items-center gap-2">
+            <p className="w-line hidden items-center gap-2 rounded-full border px-3 py-1.5 text-xs sm:inline-flex">
+              <span className="w-accbg h-2 w-2 rounded-full" aria-hidden="true" />
+              {PERSON.status}
+            </p>
+            <button
+              type="button"
+              onClick={flip}
+              aria-pressed={theme === "light"}
+              aria-label={theme === "dark" ? "Switch to the light theme" : "Switch to the dark theme"}
+              className="w-line flex h-11 w-11 items-center justify-center rounded-full border transition-transform duration-200 active:scale-90"
+            >
+              <m.svg key={theme} viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" initial={{ rotate: -70, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} transition={{ duration: 0.35 }} aria-hidden="true">
+                {theme === "dark" ? (
+                  <>
+                    <circle cx="12" cy="12" r="4" />
+                    <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+                  </>
+                ) : (
+                  <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />
+                )}
+              </m.svg>
+            </button>
+          </div>
         </header>
 
-        <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-4">
-          <section className={`${tile} col-span-2 flex flex-col justify-between p-6 md:row-span-2 md:p-8`} aria-labelledby="hero">
+        <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-6">
+          <Tile className="col-span-2 flex flex-col justify-between p-6 md:row-span-2 md:p-8 lg:col-span-3" label="Introduction">
             <div>
-              <p className="font-mono text-xs uppercase tracking-[0.2em] text-[#c8ff3d]">{PERSON.role}</p>
-              <h1 id="hero" className="mt-4 text-5xl font-bold leading-[0.95] tracking-tight sm:text-6xl">
-                {PERSON.name}.
+              <p className="w-cap w-acc">{PERSON.role}</p>
+              <h1 className="mt-4 text-5xl font-bold leading-[0.95] tracking-tight sm:text-6xl lg:text-7xl">
+                {PERSON.name.split(" ").map((w, i) => (
+                  <m.span key={w} className="block" initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: "spring", stiffness: 120, damping: 16, delay: 0.1 + i * 0.12 }}>
+                    {w}
+                    {i === 1 ? "." : ""}
+                  </m.span>
+                ))}
               </h1>
-              <p className="mt-5 max-w-sm text-base leading-snug text-white/70">{PERSON.intro}</p>
+              <p className="w-soft mt-5 max-w-sm text-base leading-snug">{PERSON.intro}</p>
             </div>
-            <a
-              href={`mailto:${PERSON.email}`}
-              onClick={onContact}
-              className="mt-8 inline-flex min-h-12 w-fit items-center rounded-full bg-[#c8ff3d] px-6 text-base font-bold text-[#0b0b0f] transition active:scale-[0.97]"
-            >
+            <Magnetic href={`mailto:${PERSON.email}`} onClick={onContact} className="w-accbg mt-8 inline-flex min-h-12 w-fit items-center rounded-full px-6 text-base font-bold">
               Hire me &rarr;
-            </a>
-          </section>
+            </Magnetic>
+          </Tile>
 
-          {PERSON.facts.slice(0, 2).map((f, i) => (
-            <div key={f.label} className={`${tile} flex flex-col justify-between p-5`}>
-              <p className={`text-5xl font-bold tracking-tight ${i === 1 ? "text-[#c8ff3d]" : ""}`}>{f.value}</p>
-              <p className={cap}>{f.label}</p>
-            </div>
+          {PERSON.facts.map((f, i) => (
+            <Tile key={f.label} i={i + 1} className={`${i === 2 ? "col-span-2 lg:col-span-1" : "col-span-1"} flex flex-col justify-between p-5`}>
+              <p className={`text-5xl font-bold tracking-tight ${i === 1 ? "w-acc" : ""}`}>
+                <CountUp value={f.value} />
+              </p>
+              <p className="w-cap mt-3">{f.label}</p>
+            </Tile>
           ))}
 
-          {PROJECTS.map((p) => (
-            <button
+          {PROJECTS.map((p, i) => (
+            <m.button
               key={p.id}
               type="button"
               onClick={() => openSheet(p)}
-              className={`${tile} group col-span-2 flex flex-col overflow-hidden text-left transition duration-200 hover:-translate-y-1 hover:border-[#c8ff3d]/60 active:scale-[0.99]`}
+              onPointerMove={spot}
+              initial={{ opacity: 0, y: 28, scale: 0.97 }}
+              whileInView={{ opacity: 1, y: 0, scale: 1 }}
+              viewport={{ once: true, margin: "0px 0px -6% 0px" }}
+              whileHover={{ y: -6 }}
+              whileTap={{ scale: 0.985 }}
+              transition={{ type: "spring", stiffness: 140, damping: 18, delay: (i % 2) * 0.07 }}
+              className={`w-tile w-spot group col-span-2 flex flex-col overflow-hidden text-left ${i === 0 ? "lg:col-span-3" : "lg:col-span-2"}`}
             >
-              <Cover project={p} tone="neon" className="aspect-[5/2] w-full" />
+              <Cover project={p} tone={tone} className="aspect-[5/2] w-full transition-transform duration-500 group-hover:scale-[1.03]" />
               <span className="flex flex-1 flex-col p-4">
                 <span className="flex items-start justify-between gap-3">
                   <span className="text-xl font-bold leading-tight">{p.title}</span>
-                  <span className="font-mono text-xs text-white/50">{p.year}</span>
+                  <span className="w-cap">{p.year}</span>
                 </span>
-                <span className="mt-1 text-sm text-white/70">{p.line}</span>
+                <span className="w-soft mt-1 text-sm">{p.line}</span>
                 <span className="mt-4 flex flex-wrap gap-2">
                   {p.stats.map((s) => (
-                    <span key={s.label} className="rounded-lg bg-white/[0.06] px-2.5 py-1.5 font-mono text-xs">
-                      <b className="text-[#c8ff3d]">{s.value}</b> {s.label}
+                    <span key={s.label} className="w-chip rounded-lg px-2.5 py-1.5 font-mono text-xs">
+                      <b className="w-acc">{s.value}</b> {s.label}
                     </span>
                   ))}
                 </span>
               </span>
-            </button>
+            </m.button>
           ))}
 
-          <section className={`${tile} col-span-2 p-5`} aria-labelledby="about-t">
-            <h2 id="about-t" className={cap}>
-              About
-            </h2>
-            <p className="mt-3 text-base leading-snug text-white/85">{PERSON.about[0]}</p>
-            <p className="mt-3 text-sm leading-snug text-white/60">{PERSON.about[1]}</p>
-          </section>
+          <Tile i={1} className="col-span-2 p-5 lg:col-span-2" label="About">
+            <h2 className="w-cap">About</h2>
+            <p className="mt-3 text-base leading-snug">{PERSON.about[0]}</p>
+            <p className="w-soft mt-3 text-sm leading-snug">{PERSON.about[1]}</p>
+          </Tile>
 
-          <section className={`${tile} col-span-2 p-5`} aria-labelledby="skills-t">
-            <h2 id="skills-t" className={cap}>
-              Skills, with proof
-            </h2>
-            <ul className="mt-3 space-y-1">
+          <Tile i={2} className="col-span-2 p-5 lg:col-span-2" label="Skills with proof">
+            <h2 className="w-cap">Skills, with proof</h2>
+            <ul className="mt-3">
               {PROJECTS.map((p) => (
-                <li key={p.id} className="flex items-center justify-between gap-3 border-b border-white/[0.06] py-1.5 text-sm last:border-0">
+                <li key={p.id} className="w-line flex items-center justify-between gap-3 border-b py-1 text-sm last:border-0">
                   <span>{p.proves}</span>
-                  <button type="button" onClick={() => openSheet(p)} className="inline-flex min-h-11 items-center rounded-full border border-white/15 px-3 font-mono text-xs text-[#c8ff3d]">
+                  <button type="button" onClick={() => openSheet(p)} className="w-acc w-line inline-flex min-h-11 items-center rounded-full border px-3 font-mono text-xs transition-colors duration-200 hover:bg-[var(--w-chip)]">
                     {p.title}
                   </button>
                 </li>
               ))}
             </ul>
-          </section>
+          </Tile>
 
-          <section className={`${tile} col-span-2 p-5`} aria-labelledby="path-t">
-            <h2 id="path-t" className={cap}>
-              Timeline
-            </h2>
+          <Tile i={3} className="col-span-2 p-5 lg:col-span-2" label="Timeline">
+            <h2 className="w-cap">Timeline</h2>
             <ol className="mt-3 space-y-4">
               {TIMELINE.map((t) => (
                 <li key={t.title} className="grid grid-cols-[4.5rem_1fr] gap-3 text-sm">
-                  <span className="font-mono text-xs text-[#c8ff3d]">{t.when}</span>
+                  <span className="w-acc font-mono text-xs">{t.when}</span>
                   <span>
                     <b className="block font-bold">{t.title}</b>
-                    <span className="block text-white/50">{t.where}</span>
-                    <span className="block text-white/75">{t.line}</span>
+                    <span className="w-faint block">{t.where}</span>
+                    <span className="w-soft block">{t.line}</span>
                   </span>
                 </li>
               ))}
             </ol>
-          </section>
+          </Tile>
 
-          <section className={`${tile} col-span-2 p-5`} aria-labelledby="words-t">
-            <h2 id="words-t" className={cap}>
-              What people say
-            </h2>
-            <div className="mt-3 space-y-4">
+          <Tile i={0} className="col-span-2 p-5 md:col-span-4 lg:col-span-4" label="What people say">
+            <h2 className="w-cap">What people say</h2>
+            <div className="mt-3 grid gap-5 md:grid-cols-3">
               {TESTIMONIALS.map((t) => (
                 <figure key={t.name}>
-                  <blockquote className="text-sm leading-snug text-white/85">&ldquo;{t.quote}&rdquo;</blockquote>
-                  <figcaption className="mt-1 font-mono text-xs text-white/50">
+                  <blockquote className="text-sm leading-snug">&ldquo;{t.quote}&rdquo;</blockquote>
+                  <figcaption className="w-cap mt-2 normal-case">
                     {t.name}, {t.role}
                   </figcaption>
                 </figure>
               ))}
             </div>
-          </section>
+          </Tile>
 
-          <section className={`${tile} col-span-2 p-5`} aria-labelledby="notes-t">
-            <h2 id="notes-t" className={cap}>
-              Notes
-            </h2>
+          <Tile i={1} className="col-span-2 p-5" label="Notes">
+            <h2 className="w-cap">Notes</h2>
             <ul className="mt-3">
               {NOTES.map((n) => (
-                <li key={n.title} className="flex items-baseline justify-between gap-3 border-b border-white/[0.06] py-2 text-sm last:border-0">
+                <li key={n.title} className="w-line flex items-baseline justify-between gap-3 border-b py-2 text-sm last:border-0">
                   <span>{n.title}</span>
-                  <span className="shrink-0 font-mono text-xs text-white/50">{n.read}</span>
+                  <span className="w-faint shrink-0 font-mono text-xs">{n.read}</span>
                 </li>
               ))}
             </ul>
-          </section>
+          </Tile>
 
-          <section className={`${tile} col-span-2 p-5`} aria-label="Stack">
-            <p className={cap}>Stack</p>
-            <ul className="mt-3 flex flex-wrap gap-2">
-              {PERSON.stack.map((s) => (
-                <li key={s} className="rounded-full border border-white/15 px-3 py-1.5 text-sm">
-                  {s}
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <a
-            href={`mailto:${PERSON.email}`}
-            onClick={onContact}
-            className="col-span-2 flex min-h-32 flex-col justify-between rounded-2xl bg-[#c8ff3d] p-5 text-[#0b0b0f] transition active:scale-[0.99]"
-          >
-            <span className="font-mono text-xs uppercase tracking-wider">Let&apos;s talk</span>
-            <span className="break-all text-2xl font-bold leading-tight">{PERSON.email} &rarr;</span>
-          </a>
-        </div>
-
-        <p className="mt-6 text-sm text-white/50">Demo portfolio: this person, the employers and the projects are fictional.</p>
-      </div>
-
-      {sheet && (
-        <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/70 sm:items-center sm:p-6" onClick={() => setSheet(null)}>
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={sheet.title}
-            onClick={(e) => e.stopPropagation()}
-            className="wm-sheet max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl border border-white/10 bg-[#14141a] sm:rounded-3xl"
-          >
-            <Cover project={sheet} tone="neon" className="aspect-[5/2] w-full" />
-            <div className="p-5 sm:p-6">
-              <div className="flex items-start justify-between gap-3">
-                <h2 className="text-3xl font-bold leading-tight">{sheet.title}</h2>
-                <button
-                  ref={closeRef}
-                  type="button"
-                  onClick={() => setSheet(null)}
-                  aria-label="Close"
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/20 text-xl"
-                >
-                  ×
-                </button>
-              </div>
-              <p className="mt-1 text-white/70">{sheet.line}</p>
-              <div className="mt-4 flex flex-wrap gap-2">
-                {sheet.stats.map((s) => (
-                  <span key={s.label} className="rounded-lg bg-white/[0.06] px-3 py-2 font-mono text-sm">
-                    <b className="text-[#c8ff3d]">{s.value}</b> {s.label}
+          <Tile i={2} className="col-span-2 overflow-hidden p-5" label="Stack">
+            <p className="w-cap">Stack</p>
+            <div className="mt-3 overflow-hidden" aria-hidden="true">
+              <div className="wm-marquee flex w-max gap-2">
+                {[...PERSON.stack, ...PERSON.stack, ...PERSON.stack, ...PERSON.stack].map((s, i) => (
+                  <span key={i} className="w-line shrink-0 rounded-full border px-3.5 py-1.5 text-sm">
+                    {s}
                   </span>
                 ))}
               </div>
-              <dl className="mt-5 space-y-4 text-sm leading-relaxed">
-                {(
-                  [
-                    ["Problem", sheet.story.problem],
-                    ["What I did", sheet.story.approach],
-                    ["Result", sheet.story.outcome],
-                  ] as const
-                ).map(([k, v]) => (
-                  <div key={k}>
-                    <dt className="font-mono text-xs uppercase tracking-wider text-[#c8ff3d]">{k}</dt>
-                    <dd className="mt-1 text-white/85">{v}</dd>
-                  </div>
-                ))}
-              </dl>
-              <div className="mt-5 rounded-xl border border-[#c8ff3d]/40 p-4">
-                <p className="font-mono text-xs uppercase tracking-wider text-[#c8ff3d]">The decision</p>
-                <p className="mt-1 font-bold">{sheet.decision.title}</p>
-                <p className="mt-1 text-sm text-white/75">{sheet.decision.text}</p>
-              </div>
-              <Screens project={sheet} tone="neon" className="mt-5 w-full" />
-              <p className="mt-4 font-mono text-xs text-white/50">
-                {sheet.role} · {sheet.duration} · {sheet.tags.join(" · ")}
-              </p>
             </div>
-          </div>
+            <ul className="sr-only">
+              {PERSON.stack.map((s) => (
+                <li key={s}>{s}</li>
+              ))}
+            </ul>
+          </Tile>
+
+          <Magnetic
+            href={`mailto:${PERSON.email}`}
+            onClick={onContact}
+            className="w-accbg col-span-2 flex min-h-32 flex-col justify-between rounded-2xl p-5 md:col-span-4 lg:col-span-2"
+          >
+            <span className="font-mono text-xs uppercase tracking-wider">Let&apos;s talk</span>
+            <span className="break-all text-2xl font-bold leading-tight">{PERSON.email} &rarr;</span>
+          </Magnetic>
         </div>
-      )}
+
+        <p className="w-faint mt-6 text-sm">Demo portfolio: this person, the employers and the projects are fictional.</p>
+      </div>
+
+      <AnimatePresence>
+        {sheet && (
+          <m.div
+            key="overlay"
+            className="fixed inset-0 z-40 flex items-end justify-center bg-black/70 sm:items-center sm:p-6"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setSheet(null)}
+          >
+            <m.div
+              role="dialog"
+              aria-modal="true"
+              aria-label={sheet.title}
+              onClick={(e) => e.stopPropagation()}
+              initial={{ y: 60, opacity: 0, scale: 0.98 }}
+              animate={{ y: 0, opacity: 1, scale: 1 }}
+              exit={{ y: 40, opacity: 0 }}
+              transition={{ type: "spring", stiffness: 220, damping: 24 }}
+              className="wall w-tile max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-b-none sm:rounded-3xl"
+              data-theme={theme}
+            >
+              <Cover project={sheet} tone={tone} className="aspect-[5/2] w-full" />
+              <div className="p-5 sm:p-7">
+                <div className="flex items-start justify-between gap-3">
+                  <h2 className="text-3xl font-bold leading-tight">{sheet.title}</h2>
+                  <button ref={closeRef} type="button" onClick={() => setSheet(null)} aria-label="Close" className="w-line flex h-11 w-11 shrink-0 items-center justify-center rounded-full border text-xl">
+                    ×
+                  </button>
+                </div>
+                <p className="w-soft mt-1">{sheet.line}</p>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {sheet.stats.map((s) => (
+                    <span key={s.label} className="w-chip rounded-lg px-3 py-2 font-mono text-sm">
+                      <b className="w-acc">{s.value}</b> {s.label}
+                    </span>
+                  ))}
+                </div>
+                <div className="mt-5 grid gap-5 sm:grid-cols-2">
+                  <dl className="space-y-4 text-sm leading-relaxed">
+                    {(
+                      [
+                        ["Problem", sheet.story.problem],
+                        ["What I did", sheet.story.approach],
+                        ["Result", sheet.story.outcome],
+                      ] as const
+                    ).map(([k, v]) => (
+                      <div key={k}>
+                        <dt className="w-cap w-acc">{k}</dt>
+                        <dd className="mt-1">{v}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <div className="w-line rounded-xl border p-4 self-start">
+                    <p className="w-cap w-acc">The decision</p>
+                    <p className="mt-1 font-bold">{sheet.decision.title}</p>
+                    <p className="w-soft mt-1 text-sm">{sheet.decision.text}</p>
+                  </div>
+                </div>
+                <Screens project={sheet} tone={tone} className="mt-6 w-full" />
+                <p className="w-faint mt-4 font-mono text-xs">
+                  {sheet.role} · {sheet.duration} · {sheet.tags.join(" · ")}
+                </p>
+              </div>
+            </m.div>
+          </m.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

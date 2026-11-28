@@ -213,7 +213,7 @@ export default function App() {
             <p className="mt-2 text-lg leading-snug">
               Pick the <b>{PICKS} things</b> you would want to see first.
             </p>
-            <ul className="mt-5 space-y-3">
+            <ul className="wm-stag mt-5 space-y-3">
               {ITEMS.map((it) => {
                 const on = picked.includes(it.id);
                 return (
@@ -244,7 +244,7 @@ export default function App() {
               Are you hiring for a developer role in the next 3 months?
             </h1>
             <p className="mt-2 text-shell-soft">So we can tell real hiring managers from curious visitors.</p>
-            <ul className="mt-6 space-y-3">
+            <ul className="wm-stag mt-6 space-y-3">
               {INTENTS.map((o) => (
                 <li key={o.id}>
                   <button type="button" onClick={() => void finish(o.id)} className={`${choice} bg-card`}>

@@ -52,19 +52,70 @@ body {
 [tabindex="-1"]:focus { outline: none; }
 .serif { font-family: var(--font-serif), Georgia, serif; }
 
-/* Design B: proof-first. Near-black, one acid accent, grotesk and mono. */
+/* Design B: proof-first. Dark by default with a light option, one acid accent, grotesk and mono. */
 .wall {
-  background: #0b0b0f;
-  color: #ecebe6;
+  --w-bg: #0b0b0f;
+  --w-tile: #14141a;
+  --w-ink: #ecebe6;
+  --w-soft: rgba(236, 235, 230, 0.62);
+  --w-faint: rgba(236, 235, 230, 0.5);
+  --w-line: rgba(255, 255, 255, 0.1);
+  --w-chip: rgba(255, 255, 255, 0.06);
+  --w-acc: #c8ff3d;
+  --w-acc-text: #c8ff3d;
+  --w-acc-ink: #0b0b0f;
+  background: var(--w-bg);
+  color: var(--w-ink);
   font-family: var(--font-grotesk), system-ui, sans-serif;
+  transition: background-color 0.35s ease, color 0.35s ease;
 }
-.wall :focus-visible { outline-color: #c8ff3d; }
+.wall[data-theme="light"] {
+  --w-bg: #f1f0ea;
+  --w-tile: #ffffff;
+  --w-ink: #0b0b0f;
+  --w-soft: rgba(11, 11, 15, 0.64);
+  --w-faint: rgba(11, 11, 15, 0.5);
+  --w-line: rgba(11, 11, 15, 0.12);
+  --w-chip: rgba(11, 11, 15, 0.05);
+  --w-acc: #c8ff3d;
+  --w-acc-text: #3a5200;
+  --w-acc-ink: #0b0b0f;
+}
+.wall :focus-visible { outline-color: var(--w-acc-text); }
+.w-tile { background: var(--w-tile); border: 1px solid var(--w-line); border-radius: 1rem; transition: background-color 0.35s ease, border-color 0.35s ease; }
+.w-cap { font-family: var(--font-mono), monospace; font-size: 0.75rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--w-soft); }
+.w-acc { color: var(--w-acc-text); }
+.w-accbg { background: var(--w-acc); color: var(--w-acc-ink); }
+.w-soft { color: var(--w-soft); }
+.w-faint { color: var(--w-faint); }
+.w-chip { background: var(--w-chip); }
+.w-line { border-color: var(--w-line); }
+
+/* Spotlight that follows the pointer over a tile (desktop only; harmless on touch). */
+.w-spot { position: relative; isolation: isolate; }
+.w-spot::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; opacity: 0; pointer-events: none;
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--w-acc) 28%, transparent), transparent 70%);
+  transition: opacity 0.25s ease;
+}
+@media (hover: hover) { .w-spot:hover::before { opacity: 1; } }
+
+@keyframes wm-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.wm-marquee { animation: wm-marquee 22s linear infinite; }
 
 @keyframes wm-rise {
   from { opacity: 0; transform: translateY(14px); }
   to { opacity: 1; transform: translateY(0); }
 }
 .wm-rise { animation: wm-rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.wm-stag > * { animation: wm-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.wm-stag > *:nth-child(2) { animation-delay: 0.06s; }
+.wm-stag > *:nth-child(3) { animation-delay: 0.12s; }
+.wm-stag > *:nth-child(4) { animation-delay: 0.18s; }
+.wm-stag > *:nth-child(5) { animation-delay: 0.24s; }
+.wm-stag > *:nth-child(6) { animation-delay: 0.3s; }
+.wm-stag > *:nth-child(7) { animation-delay: 0.36s; }
+.wm-stag > *:nth-child(8) { animation-delay: 0.42s; }
 
 @keyframes wm-sheet {
   from { transform: translateY(24px); opacity: 0; }
@@ -73,6 +124,7 @@ body {
 .wm-sheet { animation: wm-sheet 0.3s cubic-bezier(0.22, 1, 0.36, 1) both; }
 
 @media (prefers-reduced-motion: reduce) {
-  .wm-rise, .wm-sheet { animation: none; }
+  .wm-rise, .wm-sheet, .wm-marquee, .wm-stag > * { animation: none; }
   html { scroll-behavior: auto; }
 }
+

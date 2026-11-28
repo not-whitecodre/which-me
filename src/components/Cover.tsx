@@ -1,44 +1,36 @@
 import type { Project } from "@/lib/projects";
+import { palette, Phone, SCREENS, type Tone } from "./ScreenArt";
 
-/** Generated cover art (no image files, no licences): a small seeded composition per project. */
-function rng(seed: string) {
-  let a = 0;
-  for (let i = 0; i < seed.length; i++) a = (Math.imul(31, a) + seed.charCodeAt(i)) | 0;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-export default function Cover({ project, tone, className = "" }: { project: Project; tone: "paper" | "neon"; className?: string }) {
-  const r = rng(project.id);
+/** Project cover: a soft gradient with two real-looking app screens tilted across it, cropped at the bottom. */
+export default function Cover({ project, tone, className = "" }: { project: Project; tone: Tone; className?: string }) {
   const h = project.hue;
-  const paper = tone === "paper";
-  const bg = paper ? `hsl(${h} 38% 86%)` : `hsl(${h} 50% 11%)`;
-  const fill = (alpha: number) => (paper ? `hsl(${h} 50% 42% / ${alpha})` : `hsl(${(h + 20) % 360} 95% 62% / ${alpha})`);
-  const line = paper ? "#1f1a14" : "#c8ff3d";
-  const shapes = Array.from({ length: 5 }, (_, i) => ({
-    cx: 20 + r() * 160,
-    cy: 15 + r() * 90,
-    s: 14 + r() * 38,
-    kind: i % 3,
-    rot: r() * 60 - 30,
-  }));
+  const p = palette(tone, h);
+  const screens = SCREENS[project.id] ?? [];
+  const bg =
+    tone === "neon"
+      ? [`hsl(${h} 55% 16%)`, `hsl(${(h + 30) % 360} 60% 7%)`]
+      : tone === "light"
+        ? [`hsl(${h} 35% 90%)`, `hsl(${h} 30% 82%)`]
+        : [`hsl(${h} 42% 88%)`, `hsl(${h} 36% 76%)`];
+  const glow = tone === "neon" ? `hsl(${(h + 20) % 360} 95% 60%)` : `hsl(${h} 60% 55%)`;
+  const id = `g-${project.id}-${tone}`;
   return (
-    <svg viewBox="0 0 200 120" role="img" aria-label={`Cover art for ${project.title}`} className={className} preserveAspectRatio="xMidYMid slice">
-      <rect width="200" height="120" fill={bg} />
-      {shapes.map((s, i) =>
-        s.kind === 0 ? (
-          <circle key={i} cx={s.cx} cy={s.cy} r={s.s} fill={fill(0.75 - i * 0.1)} />
-        ) : s.kind === 1 ? (
-          <rect key={i} x={s.cx - s.s} y={s.cy - s.s / 2} width={s.s * 2} height={s.s} rx="3" fill={fill(0.7 - i * 0.08)} transform={`rotate(${s.rot} ${s.cx} ${s.cy})`} />
-        ) : (
-          <path key={i} d={`M${s.cx - s.s} ${s.cy + s.s / 2} Q ${s.cx} ${s.cy - s.s} ${s.cx + s.s} ${s.cy + s.s / 2}`} fill="none" stroke={line} strokeWidth="2.5" strokeLinecap="round" />
-        ),
-      )}
-      <circle cx={20 + r() * 40} cy={20 + r() * 20} r="3" fill={line} />
+    <svg viewBox="0 0 200 80" role="img" aria-label={`Cover for ${project.title}`} className={className} preserveAspectRatio="xMidYMin slice">
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor={bg[0]} />
+          <stop offset="1" stopColor={bg[1]} />
+        </linearGradient>
+      </defs>
+      <rect width="200" height="80" fill={`url(#${id})`} />
+      <circle cx="30" cy="70" r="46" fill={glow} opacity={tone === "neon" ? 0.22 : 0.28} />
+      <circle cx="176" cy="8" r="30" fill={glow} opacity={tone === "neon" ? 0.16 : 0.2} />
+      <Phone p={p} x={48} y={14} scale={0.62} rotate={-7}>
+        {screens[0]?.(p)}
+      </Phone>
+      <Phone p={p} x={104} y={8} scale={0.66} rotate={5}>
+        {screens[1]?.(p)}
+      </Phone>
     </svg>
   );
 }

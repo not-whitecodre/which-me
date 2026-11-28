@@ -36,7 +36,7 @@ body {
   -webkit-text-size-adjust: 100%;
 }
 
-:focus-visible {
+:focus-visible:not([tabindex="-1"]) {
   outline: 3px solid var(--pop);
   outline-offset: 3px;
   border-radius: 6px;
@@ -49,6 +49,7 @@ body {
   font-family: var(--font-sans), system-ui, sans-serif;
 }
 .story :focus-visible { outline-color: #8a3b12; }
+[tabindex="-1"]:focus { outline: none; }
 .serif { font-family: var(--font-serif), Georgia, serif; }
 
 /* Design B: proof-first. Near-black, one acid accent, grotesk and mono. */

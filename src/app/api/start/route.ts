@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { DefaultFlag } from "@flagsmith/nodejs";
 import { DESIGN_FLAG, getFlagsmith, toDesign } from "@/lib/flagsmith";
-import { isType } from "@/lib/quiz";
+import { isIntent, isType } from "@/lib/quiz";
 import { allow } from "@/lib/ratelimit";
 import { newVisitorId, persistVisitorId, readVisitorId } from "@/lib/visitor";
 
 /**
  * Called when the quiz is finished. It asks Flagsmith which portfolio design this visitor gets and records the
  * exposure ("this visitor saw design X") in the same call, because this is the moment the design is shown.
- * The employer type is stored as a trait on the visitor's identity, so it can be used for Segments.
+ * The employer type and hiring intent are stored as traits on the visitor's identity, so they can be used for Segments.
  */
 export async function POST(req: NextRequest) {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
   const headers = { "Cache-Control": "no-store" };
   if (!limit.ok) return NextResponse.json({ error: "Slow down.", design: "story", counted: false }, { status: 429, headers });
 
-  const body = (await req.json().catch(() => null)) as { type?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as { type?: unknown; intent?: unknown } | null;
   if (!isType(body?.type)) return NextResponse.json({ error: "Unknown type." }, { status: 400, headers });
 
   const visitorId = readVisitorId(req) ?? newVisitorId();
@@ -24,7 +24,10 @@ export async function POST(req: NextRequest) {
   let counted = false;
   try {
     const flagsmith = getFlagsmith();
-    const flag = await flagsmith.getExperimentFlag(DESIGN_FLAG, visitorId, { employer_type: body.type });
+    const flag = await flagsmith.getExperimentFlag(DESIGN_FLAG, visitorId, {
+      employer_type: body.type,
+      hiring_intent: isIntent(body.intent) ? body.intent : "unknown",
+    });
     // A built-in default means Flagsmith could not be reached: show the control and count nothing.
     counted = !(flag instanceof DefaultFlag);
     if (counted) design = toDesign(flag.value);

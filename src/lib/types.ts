@@ -1,3 +1,3 @@
-/** Events a visitor can cause once they are looking at a portfolio. project_opened is the primary metric. */
-export const EVENTS = ["project_opened", "contact_clicked"] as const;
+/** What a visitor can do on a portfolio. project_opened is the primary metric (it fires early in a visit). */
+export const EVENTS = ["project_opened", "contact_clicked", "shortlisted", "passed"] as const;
 export type EventName = (typeof EVENTS)[number];

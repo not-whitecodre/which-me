@@ -1,0 +1,19 @@
+{
+  "feature": {
+    "name": "portfolio_design",
+    "description": "Which portfolio design a visitor sees. Control = story, variation wall = bento grid.",
+    "defaultValue": "story",
+    "variants": [{ "key": "wall", "value": "wall" }]
+  },
+  "split": 50,
+  "experiment": {
+    "name": "Portfolio design test (Production)",
+    "hypothesis": "A scan-first bento-grid portfolio will get at least 10% more visitors to open a project than a story-first case-study portfolio, within 3 days.",
+    "metrics": [
+      { "name": "Project opened", "event": "project_opened", "direction": "up", "description": "Opened at least one project on the portfolio" },
+      { "name": "Contact clicked", "event": "contact_clicked", "direction": "up", "description": "Clicked the contact or hire link" },
+      { "name": "Shortlisted", "event": "shortlisted", "direction": "up", "description": "Chose to shortlist the developer" },
+      { "name": "Passed", "event": "passed", "direction": "down", "description": "Chose to pass on the developer" }
+    ]
+  }
+}

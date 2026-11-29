@@ -48,7 +48,7 @@ The type and the hiring answer are stored as **traits** on the visitor's Flagsmi
 
 Feature flags (multivariate), Experimentation (primary metric, secondary metrics and a guardrail), Remote evaluation through the Node SDK, Traits and Segments, the Flagsmith CLI, and the Admin API. Flagsmith Cloud.
 
-The flag, the metrics and the experiments were created with the **Flagsmith CLI and Admin API** (driven by a coding agent), and the experiment is started by a human in the dashboard.
+The flag, the metrics and the experiment were created with the **Flagsmith CLI and Admin API** (driven by a coding agent), then captured as an approval-gated setup tool (see below). A human reviews the plan and presses start.
 
 ## Run it yourself
 
@@ -59,18 +59,25 @@ npm run dev                    # http://localhost:3000
 npm test                       # quiz logic
 ```
 
-### Set up the flag with the CLI
+### Set up the experiment with the approval-gated tool
+
+`scripts/setup-experiment.mjs` creates the flag, the metrics and the experiment from a spec file (`experiment.json`) using the Flagsmith CLI's own login. A human stays in charge:
 
 ```bash
-# bind the folder to your project and log in
-flagsmith login && flagsmith init
-
-# the feature: control value "story", variation "wall" (weight 0 here, the experiment sets the 50/50 split)
-echo '[{"key":"wall","value":"wall","weight":0}]' > variants.json
-flagsmith feature create portfolio_design --value "story" --enabled --variants @variants.json
+flagsmith login && flagsmith init          # once: log in and bind this folder to your project
+npm run setup:experiment -- --plan         # show what it would do, change nothing
+npm run setup:experiment                   # show the plan, then ask
 ```
 
-Then create the four metrics (event names: `project_opened`, `contact_clicked`, `shortlisted`, `passed`) and the experiment with the Admin API (`flagsmith api api/v1/environments/<key>/experiment-metrics/` and `.../experiments/`). Start it in the dashboard. Remote evaluation only: **do not** turn on local evaluation.
+1. It reads the current state and prints a plan: what already exists (reused) and what **WILL CREATE**.
+2. It changes nothing until you type `yes`.
+3. It creates the missing flag, metrics and experiment, but **leaves the experiment unstarted**.
+4. Starting is a separate step: it only starts when you type `start`. Pressing Enter, or ending the input, leaves it for the dashboard.
+5. Running it twice is safe. Existing items are reused, never duplicated. Pass `--env <client-side key>` to target another environment.
+
+It replaces about a dozen CLI and API calls, and the manual clicking, with one reviewed command. Metric names, events and the hypothesis live in a file you can read in a pull request.
+
+Remote evaluation only: **do not** turn on local evaluation, or experiments will not record.
 
 ## How it works
 
